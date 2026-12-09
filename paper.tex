@@ -1,0 +1,218 @@
+\documentclass[11pt]{article}
+\usepackage[letterpaper,margin=0.90in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,microtype}
+\usepackage{booktabs,tabularx,graphicx,xcolor}
+\usepackage[round,authoryear]{natbib}
+\definecolor{linkcolor}{HTML}{175A57}
+\usepackage[colorlinks=true,allcolors=linkcolor]{hyperref}
+\urlstyle{same}
+\hypersetup{pdftitle={Hard Routing of Frozen LoRA Experts in the Final Loop of a Looped Language Model},
+  pdfsubject={A paired evaluation of final-loop adapter routing on Ouro-1.4B}}
+\setlength{\parskip}{0.30em}
+\setlength{\parindent}{1.1em}
+\newcommand{\model}{\textsc{Ouro-1.4B}}
+\newcommand{\ci}[2]{\ensuremath{[\,#1,\;#2\,]}}
+\newcommand{\dual}{\ensuremath{(0.75,0.50)}}
+
+\title{Hard Routing of Frozen LoRA Experts\\in the Final Loop of a Looped Language Model}
+\author{}
+\date{Working manuscript \quad\textbullet\quad 9 December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We study whether per-token routing improves the composition of frozen domain adapters on \model. Two gates originally trained with final-loop input-offset specialists select stock, Math, or Code behavior. We reuse these gates to select query and value LoRA residuals in one packed final-loop attention history. Relative to the static merge with the lowest tested MBPP negative log-likelihood (NLL), the routed model solves 80/96 versus 72/96 GSM8K problems under greedy decoding (paired difference $+8.33$ percentage points, 95\% CI \ci{+2.08}{+14.58}). It passes 172 versus 170 of 248 MBPP tasks (CI \ci{-2.42}{+4.03} points). Routing lowers general-text and mixed-context NLL by 0.01179 and 0.01546 nats per token. Small increases in Math and Code NLL cause the model to miss a predeclared four-axis dominance criterion. Holding routes fixed while replacing input offsets with LoRA residuals lowers MBPP NLL from 1.05407 to 0.58043. The study characterizes a single-model pilot with frozen composition. Incremental cache behavior and sparse execution costs remain open.
+\end{abstract}
+
+\section{Introduction}
+
+A looped language model reuses its Transformer stack at several recurrent depths. An adapter applied only in the final loop leaves the earlier hidden states available to a router, while the final loop can condition each prediction on earlier positions that used different adapters. This makes the final loop a test bed for studying how adapters interact when a context moves among prose, code, and mathematics.
+
+\citet{williams2026branch} run two final-loop trajectories, initialize one with a learned input offset, and mix the resulting token predictions. Each branch attends to its own history. We ask what happens when each position selects one specialist in a single causal history. On \model{} \citep{zhu2025ouro}, our initial router selected Code at 93.12\% of MBPP target positions, yet its input-offset specialist produced higher MBPP NLL than stock. This motivates holding the routes fixed and changing how the specialist acts.
+
+We compare token-level routing of final-loop query and value LoRA residuals with a globally active merge of the same adapters at the same scales. Composition reuses existing gates and requires zero additional optimization steps. We evaluate paired likelihood and greedy functional outcomes. Appendix~\ref{sec:trajectory} records the experiments leading to this choice, including the negative results and a separate speculative-decoding check.
+
+\section{Method}
+
+\paragraph{Backbone and domain training.}
+We use a frozen four-loop, 24-layer \model{} checkpoint. For domain $e\in\{M,C\}$, an input-offset adapter produces a residual $d_e(h_t)$ and a gate probability $g_e(h_t)$ from the state $h_t$ after loop three. The gate is a sigmoid of a learned linear readout of an RMS-normalized state. The offset is a two-projection bottleneck with a SiLU nonlinearity. During training, the model mixes the stock and offset distributions,
+\begin{equation}
+ p_e(y_t\mid x_{\le t})
+ = \bigl(1-g_e(h_t)\bigr)\,p_0(y_t\mid x_{\le t})
+ + g_e(h_t)\,p_{\mathrm{offset},e}(y_t\mid x_{\le t}).
+\end{equation}
+The offset sequence supplies a distinct history for the second final loop. Separately, each domain trains a LoRA adapter \citep{hu2021lora} on queries and values in loop four. Query rank is 11 in all layers. Value rank is 11 in nine evenly spaced layers and 10 elsewhere. Each domain's offset and LoRA arms have 2,101,249 and 2,101,248 trainable parameters, respectively.
+
+Each pair uses the same ordered 2,048 examples, 128 updates of 16 singleton examples, a 16-update warmup, and a peak learning rate of $3\times10^{-4}$. Training loss covers the solution and end-of-sequence targets. The Math sequence consists of GSM8K training problems. The Code sequence cycles through seeded shuffles of 328 eligible MBPP training problems. For composition, the gates come from the two soft offset mixtures and their scores are compared directly without joint calibration.
+
+\paragraph{One hard route per token.}
+Let $r_t\in\{0,M,C\}$ select stock, Math, or Code at position $t$:
+\begin{equation}
+ r_t =
+ \begin{cases}
+   0 & \max\{g_M(h_t),g_C(h_t)\}\leq 0.65,\\
+   C & g_C(h_t)>0.65\ \text{and}\ g_C(h_t)>g_M(h_t),\\
+   M & \text{otherwise}.
+ \end{cases}
+ \label{eq:route}
+\end{equation}
+This choice is fixed for all layers in the final loop. The hard input-offset reference adds $d_{r_t}(h_t)$ before the loop, with $d_0=0$. The hard-routed LoRA arm applies a residual within each query and value projection. For input $x_{\ell,t}$ to projection $W_\ell$, the output is
+\begin{equation}
+ W_\ell x_{\ell,t} + \sum_{e\in\{M,C\}}
+     \mathbf{1}[r_t=e]\,\alpha_e B_{\ell,e}A_{\ell,e}x_{\ell,t},
+ \qquad (\alpha_M,\alpha_C)=\dual.
+ \label{eq:residual}
+\end{equation}
+The static merge uses both residuals at every position and adds their sum after an FP32 reduction. The hard route selects its residual in FP32 before casting and adding it to the base projection. The fixed scales give the lowest MBPP NLL point in the previous merge grid, with each scale in $\{0,0.50,0.75,1.00\}$ and stock at $(0,0)$. Causal attention at a later position sees the history of projections produced by the earlier positions' own routes.
+
+\paragraph{Packed execution.}
+The implementation evaluates both residual arrays at a fixed shape and masks them before adding the chosen value. In an initial token-grouped prototype, altering suffix inputs and routes changed numerical values in the unchanged prefix. The fixed-shape implementation preserved the prefix exactly on six fixtures under those perturbations. The same fixtures reproduced the three constant-route endpoints and archived merged scores. Across the full NLL evaluation, target counts, Math and Code route counts, and switch counts matched the original input-offset router on all 680 scored document-region rows. Generation recomputes the current prefix with packed attention at each step.
+
+\section{Evaluation}
+\label{sec:eval}
+
+\paragraph{Prompts and losses.}
+The Math test set contains 96 held-out GSM8K questions \citep{cobbe2021gsm}. Preparation excludes exact normalized question duplicates across splits and reserves the eight examples used in the upstream decoding check. Code uses 248 screened problems from the sanitized MBPP test split \citep{austin2021mbpp}. Training uses screened problems from the official full training split. Preparation checks disjoint task IDs and valid solution syntax and limits encoded examples to 256 tokens. Each Code prompt exposes one assertion. The remaining assertions are reserved for functional scoring.
+
+General-text evaluation uses 35 FineWeb-Edu, 33 WikiText-103, and 100 LAMBADA windows \citep{penedo2024fineweb,merity2016wiki,paperno2016lambada}. The mixed set comprises 24 stitched prose--Code--Math--prose documents, with up to 64 tokens in each prose segment. Math and Code NLL use token-weighted solution targets. General NLL averages the three token-weighted domain means. Mixed NLL averages the token-weighted means of the four scored regions.
+
+\paragraph{Greedy scoring.}
+We decode one example at a time at a 256-token generation cap. Math accuracy uses exact match after numeric normalization of the answer extracted from the completion. Code pass@1 measures one greedy completion against held-back assertions in an isolated, resource-bounded Python process. We report all 248 Code tasks and the subset of 247 whose canonical solutions passed the same runner. We reuse sealed merged-LoRA generations after exact cap-256 replay of two Math and two Code fixtures. We also check native NLL and readout parity, rerun all canonical Code verdicts, and replay both arms' 496 saved Code completions in the same sandbox during closeout.
+
+\paragraph{Paired inference.}
+We report percentile 95\% intervals from 10,000 paired bootstrap draws with seed 271828. Math, Code, and general-text observations are resampled by document within domain. Mixed regions are resampled together by document. Greedy observations are resampled by problem. The four-axis NLL screen (M1) requires no point increase on any axis and an upper 95\% interval bound below zero on at least two axes against each designated reference. We report decisions for the primary merge, the three nonzero diagonal merges and the full grid. The greedy follow-up is exploratory, motivated by the small task-axis gaps after M1 failed.
+
+\section{Results}
+
+\begin{table}[t]
+ \centering
+ \small
+ \setlength{\tabcolsep}{6pt}
+ \begin{tabular}{@{}lrrrr@{}}
+ \toprule
+ Configuration & GSM8K & MBPP & General & Mixed \\
+ \midrule
+ Stock & 0.71919 & 0.77648 & 2.59442 & 1.78115 \\
+ Math-only LoRA, $\alpha_M=0.75$ & 0.53091 & 0.66364 & 2.59639 & 1.74347 \\
+ Input-offset routing, full Code offset & 0.53405 & 1.05407 & 2.60391 & 1.80708 \\
+ Input-offset routing, half Code offset & 0.53177 & 0.63453 & 2.59825 & 1.75128 \\
+ \midrule
+ Static LoRA merge, \dual & \textbf{0.53350} & \textbf{0.57819} & 2.60461 & 1.74942 \\
+ Hard-routed LoRA, \dual & 0.53506 & 0.58043 & \textbf{2.59282} & \textbf{1.73396} \\
+ \bottomrule
+ \end{tabular}
+ \caption{Teacher-forced NLL in nats per token. Bold marks the lower value between the two matched LoRA rows. The half-offset row comes from a separate fixed-route scale sweep.}
+ \label{tab:nll}
+\end{table}
+
+\paragraph{Changing the specialist with routes fixed.}
+In Table~\ref{tab:nll}, replacing input offsets with Q/V residuals reduces MBPP NLL from 1.05407 to 0.58043, a paired difference of $-0.47364$ nats per token (95\% CI \ci{-0.50177}{-0.44761}). Shrinking the full checkpoint's Code offset to $0.50$ also helps, reaching 0.63453. That intervention leaves a $+0.05633$ gap to the selected merge (95\% CI \ci{+0.04841}{+0.06459}). The half-offset result establishes sensitivity to offset magnitude. The switch to LoRA also changes the parameterization and prior training objective, which limits attribution of the remaining gap to representational capacity alone.
+
+\paragraph{Routed versus globally active LoRA.}
+Relative to the selected static merge, routed LoRA lowers General NLL by $0.01179$ (95\% CI \ci{-0.01455}{-0.00920} for routed minus merged) and Mixed NLL by $0.01546$ (\ci{-0.01893}{-0.01177}). The routed model also improves General NLL over stock by $0.00160$ (\ci{-0.00273}{-0.00051}). General and Mixed have lower point NLL than all 15 nonzero configurations in the grid. GSM8K and MBPP NLL increase by $0.00156$ (\ci{-0.00132}{+0.00444}) and $0.00223$ (\ci{-0.00085}{+0.00526}). These increases cause M1 to fail against the primary merge. The screen also fails across the diagonal and full grid, although 10 of 15 individual merge comparisons satisfy it.
+
+\begin{figure}[t]
+ \centering
+ \includegraphics[width=\linewidth]{figures/paired-effects.pdf}
+ \caption{Paired differences between hard-routed LoRA and the static merge, with pointwise 95\% bootstrap intervals. Lower is preferable for NLL in (a) and higher is preferable for greedy success in (b).}
+ \label{fig:effects}
+\end{figure}
+
+\begin{table}[t]
+ \centering
+ \small
+ \begin{tabular}{@{}lrrl@{}}
+ \toprule
+ Greedy outcome & Routed & Static merge & Paired difference in pp [95\% CI] \\
+ \midrule
+ GSM8K accuracy & 80/96 & 72/96 & $+8.33$ \ci{+2.08}{+14.58} \\
+ MBPP pass@1 & 172/248 & 170/248 & $+0.81$ \ci{-2.42}{+4.03} \\
+ MBPP pass@1, canonical-valid & 172/247 & 170/247 & $+0.81$ \ci{-2.43}{+4.05} \\
+ \bottomrule
+ \end{tabular}
+ \caption{Functional comparisons at cap 256. One canonical MBPP solution returned a runtime error in the sandbox.}
+ \label{tab:greedy}
+\end{table}
+
+\paragraph{Functional follow-up.}
+On GSM8K, nine questions are correct only for the routed model and one only for the merge. The difference is $+8.33$ percentage points (95\% CI \ci{+2.08}{+14.58}). On MBPP, ten tasks pass only for the routed model and eight only for the merge. The paired interval includes modest gains and losses (Table~\ref{tab:greedy} and Figure~\ref{fig:effects}). The input-offset router passes 153 of these 248 Code tasks. Routed LoRA passes 172 and reaches the length cap on zero Math and Code completions.
+
+\paragraph{Comparison with the single-domain reference.}
+We also pair the three-way GSM8K results with the archived Math-only $0.75$ LoRA, using the same checkpoint, input hashes and cap. Routed LoRA answers all 79 questions that Math-only answers correctly and one additional question ($+1.04$ points, bootstrap CI \ci{0.00}{+3.13}). The static merge loses nine of those answers and gains two ($-7.29$ points, CI \ci{-14.58}{-1.04}). These are observed outcomes for the tested configurations. Routing can alter both local projections and the attention history encountered by later tokens.
+
+\section{Related Work}
+
+Final-loop mixtures allocate extra computation by branching the final recurrence \citep{williams2026branch}. Our experiments borrow their input-offset training setup and evaluate a single history at composition time. LoRAHub and Mixture of LoRA Experts combine low-rank adapters dynamically \citep{huang2023lorahub,wu2024mole}. We study reuse of gates trained with a different specialist parameterization as hard token selectors only at the last recurrence, compared with statically activating the same adapters at the same scales.
+
+Speculative decoders can draft from early recurrence states and verify drafts at later depths \citep{cho2026loopspec,liu2026loopahead,yang2026loopd}. Our initial upstream measurement and adaptive-draft diagnostics address the speed of generation under a fixed target. Final-loop composition changes the target distribution and is evaluated for quality.
+
+\section{Limitations and Conclusion}
+
+The study uses one backbone and one final checkpoint per specialist, 96 Math questions, and a screened 248-problem Code set. The same Code NLL slice selected the primary merge and informed the routed follow-up. The mixed set is synthetic with a fixed segment order. Intervals quantify example variation conditional on the selected configurations. Training-seed variation, selection uncertainty, multiplicity, and population-level equivalence remain unresolved. Input screening checks overlap within the prepared splits. Pretraining exposure is unknown. Pass@1 measures success under the available assertions and sandbox.
+
+Token-grouped compute, incremental cached decode, memory allocation and latency require separate validation. The tested packed code computes both low-rank residuals and applies only the selected residual to each position. Exact agreement in the packed fixtures leaves numerical equivalence to an incremental path open.
+
+On these slices, hard routing preserves the observed Math-only accuracy, improves greedy Math results over the selected static merge, and improves prose and mixed-context likelihood. The Code functional difference remains uncertain and M1 is unmet. The findings motivate distinguishing where to apply an adapter from how strongly to apply it everywhere.
+
+\section{Evidence and reproducibility}
+\label{sec:artifacts}
+
+The accompanying score-level evidence contains 680 document-region rows and 344 paired greedy examples with fixed document indices. The analysis script recomputes paired scores and M1 from these rows. Running the model itself also requires the underlying adapters and inputs. A provenance file records hashes of the source receipts. Main run identifiers are \texttt{22a01f0} (input offsets), \texttt{a41cf6b} (merged greedy comparator), \texttt{d776e0d} (Code offset sweep), \texttt{6ef00c3} (routed NLL), and \texttt{d7f4705} (routed greedy). The routed evaluations ran locally on an RTX 3060 with PyTorch 2.6.0 (CUDA 12.6), Transformers 4.54.1 and FlashAttention 2.8.3.post1.
+The model and dataset revisions are:
+\begin{center}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Artifact & Revision \\
+\midrule
+Ouro & \texttt{574fa66cb8bf5abdc979642d01cf2b79b16bfab1} \\
+GSM8K & \texttt{e53f048856ff4f594e959d75785d2c2d37b678ee} \\
+MBPP & \texttt{4bb6404fdc6cacfda99d4ac4205087b89d32030c} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+An early batch-position error invalidated the original batched GSM8K results. The reported generation results use the corrected singleton path. The routed greedy worker completed its scoring before a metadata path error at sealing. Closeout preserved the original terminal record and recovered the seal from the hashed bundle. The six scoring output hashes matched before and after recovery.
+
+\begingroup
+\small
+\setlength{\bibsep}{3pt}
+\bibliographystyle{plainnat}
+\bibliography{references}
+\endgroup
+
+\clearpage
+\appendix
+\section{Experiment trajectory}
+\label{sec:trajectory}
+
+Table~\ref{tab:trajectory} records the eleven experiments. B1 and B2 concern mixture calibration. H1 compares hard and soft greedy Math accuracy with a $-5$ percentage-point non-inferiority margin and a repeated-tail check. M1 screens four NLL axes. Each decision retains its own protocol and evaluation scope.
+
+\begin{table}[h!]
+\centering
+\small
+\renewcommand{\arraystretch}{1.27}
+\begin{tabularx}{\textwidth}{@{}r>{\raggedright\arraybackslash}p{.21\textwidth}X@{}}
+\toprule
+ID & Intervention & Result and decision \\
+\midrule
+0 & Upstream LoopAhead smoke & On eight GSM8K prompts, LoopSpec and LoopAhead exactly match autoregressive tokens. Pooled decode rates are 76.77, 225.77, and 308.99 tokens/s for AR, LoopSpec, and LoopAhead on one A100. \\
+1 & Adaptive draft allocation & On 18 prompts an early runner-up oracle reduces pipeline steps from 1395 to 1318 ($-5.5\%$). Copying saves zero steps across 232 committed function-body tokens in the five longer Code prompts. \\
+2 & Mixture calibration & Full separate KV improves OOD macro NLL over stock by 0.00611 (CI \ci{0.00113}{0.01094}), passing B1. Shared KV has a point gain of $-0.00154$ (\ci{-0.00656}{0.00343}) and fails B2. \\
+3 & Readout certificate & 20,819/41,210 packed targets are certified with zero observed false certificates. The certificate concerns the readout with full branch states available. \\
+4 & Late intra-loop branch & Eight specialist layers gain 0.00279 versus 0.00710 for 24 layers. The eight-layer arm retains 39.2\% of the gain over stock and misses B1 and the 70\% threshold. \\
+5 & Post-loop gates & Three gates regress against separate KV on development OOD NLL by 0.00307--0.01346. Development selection stops the evaluation before scoring the reserved holdout. \\
+6 & Single-domain adaptation & At cap 256, stock, soft mixture, LoRA 1.0 and LoRA 0.75 answer 24, 78, 74 and 79 of 96 correctly, respectively. The learned mixture gate reduces the general NLL increase over stock from 0.04662 at gate one to 0.00348. \\
+7 & Hard Math interleaving & Hard routing and the soft mixture both answer 78/96 correctly. The paired interval \ci{-6.25}{+6.25} points misses H1. \\
+8 & Two input-offset experts & The router misses M1. It passes 153/248 Code tasks versus 170/248 for the merge ($-6.85$ points, CI \ci{-11.69}{-2.02}). \\
+9 & Code scale and short training & Halving the full Code offset reduces MBPP NLL from 1.05407 to 0.63453. Training a matched pair for 20 updates on 320 distinct tasks changes Code route frequency on MBPP from 93.12\% to 3.14\%. Exposure and warmup change together. Both schedules stop at NLL. \\
+10 & Hard-routed LoRA & Frozen gates choose Math, Code, or stock residuals within one final-loop history. Greedy Math improves over the selected merge, the MBPP interval spans zero, and M1 is unmet. \\
+\bottomrule
+\end{tabularx}
+\caption{Decoding and final-loop experiments. Gain in rows 2 and 4 is baseline minus intervention in nats/token. The throughputs in row 0 measure the upstream decoder only.}
+\label{tab:trajectory}
+\end{table}
+
+\end{document}
