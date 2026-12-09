@@ -1,0 +1,25 @@
+{
+  "gsm8k_revision": "e53f048856ff4f594e959d75785d2c2d37b678ee",
+  "ouro_revision": "574fa66cb8bf5abdc979642d01cf2b79b16bfab1",
+  "seed": 271828,
+  "gsm8k_source_arrow": {
+    "train": "6146bca074f4c6c5e07de7e96cc968adab3833dbdafeda21830f27558eea3d9b",
+    "test": "45965b000311d1550e5619b60b5bf31cf76edebfd8b8eddc62a876fbf8c9be95"
+  },
+  "general_source_sha256": "a5111150a6c30028af2b6191bcbaf94b259cd0d9b5a90994aa0ac9b2659ee12b",
+  "sha256": {
+    "train.jsonl": "3e4de57c635bfd28f429062e5b9f105f07259fe3b7f28b05fd7e4d1e9c0602c8",
+    "test.jsonl": "0be290516110e00d6b86ac9f62eb476b217ffdca1de74cf95d18266ce50b58f7",
+    "general.jsonl": "55a71c99fc72fa21759852ab48702ca45d625c27c0ef4c9242cf6f8b6efbf0eb"
+  },
+  "train_documents": 2048,
+  "test_documents": 96,
+  "train_solution_targets": 175897,
+  "general_documents": {
+    "fineweb_edu": 35,
+    "wikitext103": 33,
+    "lambada": 100
+  },
+  "context": 256,
+  "max_new_tokens": 96
+}

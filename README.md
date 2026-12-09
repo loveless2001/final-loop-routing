@@ -21,4 +21,6 @@ The figure is included as a vector PDF. To verify the evidence and regenerate it
 - [Archived estimates](evidence/estimates.json) contain the archived four-axis teacher-forced and greedy reductions, run commits, and original terminal and seal-recovery status. The verifier reproduces 68 NLL contrasts, 15 M1 comparator decisions, and the three greedy summaries.
 - [Prior diagnostics](evidence/ablations.json) summarize the earlier stages. [Source digests](evidence/source-digests.json) identify the original receipt files by path relative to the experiment repository's receipt directory and by SHA-256.
 
-This repository supports score-level reanalysis. Model-level reruns require the original experiment workspace, checkpoints and prepared inputs.
+## Replay the main model results
+
+The [frozen replay bundle](reproduce/README.md) contains the original experiment scripts, the four checkpoint files, the prepared inputs, and the exact reference scores and completions. A fresh clone can download the pinned Ouro backbone and replay the main routed NLL and greedy evaluations locally. The appendix diagnostics are archived at score level.

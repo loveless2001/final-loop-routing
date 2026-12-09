@@ -1,0 +1,42 @@
+{
+  "commit": "a41cf6b93d32f7b260fb2465e920130e3fbf5c62",
+  "experiment_authorization_message": 28340,
+  "NLL_parent_commit": "22a01f048ba442844ce6a8388e0b1380a9b62a53",
+  "H1_passed": false,
+  "M1_passed": false,
+  "exploratory": true,
+  "modal": false,
+  "training": false,
+  "location": "local RTX 3060",
+  "batch_size": 1,
+  "cap": 256,
+  "math_questions": 96,
+  "code_tasks": 248,
+  "arms": [
+    "hard_both",
+    "merge_075_050"
+  ],
+  "lora_selection": "lowest MBPP NLL in the prior grid, same code test slice",
+  "bootstrap_draws": 10000,
+  "canonical_baseline": "held-back MBPP assertions in sandbox",
+  "math_input_sha256": {
+    "train.jsonl": "3e4de57c635bfd28f429062e5b9f105f07259fe3b7f28b05fd7e4d1e9c0602c8",
+    "test.jsonl": "0be290516110e00d6b86ac9f62eb476b217ffdca1de74cf95d18266ce50b58f7",
+    "general.jsonl": "55a71c99fc72fa21759852ab48702ca45d625c27c0ef4c9242cf6f8b6efbf0eb"
+  },
+  "code_input_sha256": {
+    "train.jsonl": "ee06fef6d7aafb387e54426d0e73e09289a7a1b4e780cf4e5581bb1f1cd29ac2",
+    "test.jsonl": "b7ce4f5a092067a153bcc1f6f617722bcb38fb4598f1defb75ec23210c5a4a75",
+    "mixed.jsonl": "12f2571debff41626af8d48267eef245e9249ff31f5a9ccdc628b0a63e6d3ba9"
+  },
+  "math_checkpoints": {
+    "sep_kv": "aa13ba980e074a9e10c9aa35ecf2c77d52561034cd7f282f6b95508f6d2897c2",
+    "lora": "cd3adf30bcb9b40774a09a05054ae4d9a0491a855d9f0aec6b5029734d85d2f0"
+  },
+  "code_checkpoints": {
+    "sep_kv": "d6af8736d0c58cc19dc2839480e136d284d68b1d07e6289936981a62f81b3372",
+    "lora": "c7007136e32d37b75c9e2bd44ab8d023183f43883bc4aa87d1c6c25fc1add38a"
+  },
+  "parent_nll_sha256": "7a7e86674195463670d2901845b2cdaf85622e94085059bc4e76937a9c018fcf",
+  "worker_sha256": "9a953f58e86a26786a13226177276fdc525a91a32be5563eff9583b134320186"
+}

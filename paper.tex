@@ -159,7 +159,7 @@ On these slices, hard routing preserves the observed Math-only accuracy, improve
 \section{Evidence and reproducibility}
 \label{sec:artifacts}
 
-The accompanying score-level evidence contains 680 document-region rows and 344 paired greedy examples with fixed document indices. The analysis script recomputes paired scores and M1 from these rows. Running the model itself also requires the underlying adapters and inputs. A provenance file records hashes of the source receipts. Main run identifiers are \texttt{22a01f0} (input offsets), \texttt{a41cf6b} (merged greedy comparator), \texttt{d776e0d} (Code offset sweep), \texttt{6ef00c3} (routed NLL), and \texttt{d7f4705} (routed greedy). The routed evaluations ran locally on an RTX 3060 with PyTorch 2.6.0 (CUDA 12.6), Transformers 4.54.1 and FlashAttention 2.8.3.post1.
+The accompanying score-level evidence contains 680 document-region rows and 344 paired greedy examples with fixed document indices. The analysis script recomputes paired scores and M1 from these rows. The frozen replay bundle includes the prepared inputs, four checkpoint files, exact comparisons, and a downloader for the pinned backbone. It replays the main routed NLL and greedy experiments. A provenance file records the original receipt hashes. Main run identifiers are \texttt{22a01f0} (input offsets), \texttt{a41cf6b} (merged greedy comparator), \texttt{d776e0d} (Code offset sweep), \texttt{6ef00c3} (routed NLL), and \texttt{d7f4705} (routed greedy). The routed evaluations ran locally on an RTX 3060 with PyTorch 2.6.0 (CUDA 12.6), Transformers 4.54.1 and FlashAttention 2.8.3.post1.
 The model and dataset revisions are:
 \begin{center}
 \small

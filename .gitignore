@@ -7,3 +7,5 @@
 *.xdv
 __pycache__/
 .venv/
+reproduce/code/.upstream
+/outputs/

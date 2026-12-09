@@ -1,0 +1,61 @@
+{
+  "commit": "d7f47056676be342f93cf18444d415ebe12abeee",
+  "modal": false,
+  "location": "local RTX 3060",
+  "batch_size": 1,
+  "cap": 256,
+  "math_questions": 96,
+  "code_tasks": 248,
+  "training": false,
+  "bootstrap_draws": 10000,
+  "math_input_sha256": {
+    "train.jsonl": "3e4de57c635bfd28f429062e5b9f105f07259fe3b7f28b05fd7e4d1e9c0602c8",
+    "test.jsonl": "0be290516110e00d6b86ac9f62eb476b217ffdca1de74cf95d18266ce50b58f7",
+    "general.jsonl": "55a71c99fc72fa21759852ab48702ca45d625c27c0ef4c9242cf6f8b6efbf0eb"
+  },
+  "code_input_sha256": {
+    "train.jsonl": "ee06fef6d7aafb387e54426d0e73e09289a7a1b4e780cf4e5581bb1f1cd29ac2",
+    "test.jsonl": "b7ce4f5a092067a153bcc1f6f617722bcb38fb4598f1defb75ec23210c5a4a75",
+    "mixed.jsonl": "12f2571debff41626af8d48267eef245e9249ff31f5a9ccdc628b0a63e6d3ba9"
+  },
+  "math_checkpoints": {
+    "sep_kv": "aa13ba980e074a9e10c9aa35ecf2c77d52561034cd7f282f6b95508f6d2897c2",
+    "lora": "cd3adf30bcb9b40774a09a05054ae4d9a0491a855d9f0aec6b5029734d85d2f0"
+  },
+  "code_checkpoints": {
+    "sep_kv": "d6af8736d0c58cc19dc2839480e136d284d68b1d07e6289936981a62f81b3372",
+    "lora": "c7007136e32d37b75c9e2bd44ab8d023183f43883bc4aa87d1c6c25fc1add38a"
+  },
+  "parent_nll_sha256": "7a7e86674195463670d2901845b2cdaf85622e94085059bc4e76937a9c018fcf",
+  "lab_scope_messages": [
+    28227,
+    28371,
+    28372
+  ],
+  "baseline_code_commit": "a41cf6b93d32f7b260fb2465e920130e3fbf5c62",
+  "routed_nll_commit": "6ef00c37c13e2988ab51edcbd4fa583d599c6d52",
+  "routed_nll_evaluation_sha256": "cbe910e4f653c39f53e81b0dd346246e61b6ca43921cea40a6258aa3cb14a248",
+  "fixed_point_nll_deltas": {
+    "gsm8k": 0.0015557440287740087,
+    "mbpp": 0.0022336321636962087,
+    "general": -0.011788969520772685,
+    "mixed": -0.015458522286037724
+  },
+  "H1_passed": false,
+  "M1_passed": false,
+  "exploratory": true,
+  "candidate": "routed_lora",
+  "sealed_comparator": "merge_075_050",
+  "comparator_replay": {
+    "gsm8k": 2,
+    "mbpp": 2
+  },
+  "sealed_functional_sha256": {
+    "math-generations.jsonl": "d770fee11bdbff65f784eb95683743a822fe4c17297ab7016be3c39b117cf954",
+    "code-generations.jsonl": "153da3ecfb66f47cba6eea977aa369317ba0ffa36151fcd4fc1b1fdaa1212594",
+    "code-reference-tests.jsonl": "3931ded0e3b3419c48f5f3aa4786011b948f1400662db3902258fea761874aa4",
+    "run-scope.json": "17c06bc9a9f09cea0e0221b3adc22175f4fd9036b42a44be8dcc0981060d6564"
+  },
+  "sandbox_source_sha256": "6187e65fdf1e4f6b2cf7f7ff9bd678fdd36b0c5ef89092d979a86c5582236be3",
+  "worker_sha256": "fc5c0c4627f34b4d26556307c8c41bc09b80f900cc3d433a625a8160fe465cd1"
+}

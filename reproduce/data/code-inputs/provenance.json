@@ -1,0 +1,55 @@
+{
+  "dataset": "google-research-datasets/mbpp",
+  "revision": "4bb6404fdc6cacfda99d4ac4205087b89d32030c",
+  "source_audit_sha256": "2d293912cc67dd49d9003a0a82e7ab28fe8ac0e715cb40ba892e56d7136cd10d",
+  "input_sha256": {
+    "train.jsonl": "ee06fef6d7aafb387e54426d0e73e09289a7a1b4e780cf4e5581bb1f1cd29ac2",
+    "test.jsonl": "b7ce4f5a092067a153bcc1f6f617722bcb38fb4598f1defb75ec23210c5a4a75",
+    "mixed.jsonl": "12f2571debff41626af8d48267eef245e9249ff31f5a9ccdc628b0a63e6d3ba9"
+  },
+  "math_and_general_sha256": {
+    "train.jsonl": "3e4de57c635bfd28f429062e5b9f105f07259fe3b7f28b05fd7e4d1e9c0602c8",
+    "test.jsonl": "0be290516110e00d6b86ac9f62eb476b217ffdca1de74cf95d18266ce50b58f7",
+    "general.jsonl": "55a71c99fc72fa21759852ab48702ca45d625c27c0ef4c9242cf6f8b6efbf0eb"
+  },
+  "eligible_train_tasks": 328,
+  "unique_train_tasks_used": 328,
+  "training_examples": 2048,
+  "training_targets": 124711,
+  "test_tasks": 248,
+  "excluded_by_context_or_syntax": {
+    "train": [
+      601,
+      622,
+      628,
+      661,
+      669,
+      689,
+      702,
+      721,
+      747,
+      783,
+      834,
+      859,
+      912,
+      938,
+      950,
+      971
+    ],
+    "test": [
+      18,
+      108,
+      129,
+      223,
+      245,
+      247,
+      297,
+      306,
+      463
+    ]
+  },
+  "mixed_documents": 24,
+  "context": 256,
+  "seed": 271828,
+  "hidden_checks_used_in_input": false
+}

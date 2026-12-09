@@ -1,0 +1,40 @@
+{
+  "parent_commit": "22a01f048ba442844ce6a8388e0b1380a9b62a53",
+  "modal": false,
+  "location": "local RTX 3060",
+  "batch_size": 1,
+  "exploratory": true,
+  "code_input_sha256": {
+    "train.jsonl": "ee06fef6d7aafb387e54426d0e73e09289a7a1b4e780cf4e5581bb1f1cd29ac2",
+    "test.jsonl": "b7ce4f5a092067a153bcc1f6f617722bcb38fb4598f1defb75ec23210c5a4a75",
+    "mixed.jsonl": "12f2571debff41626af8d48267eef245e9249ff31f5a9ccdc628b0a63e6d3ba9"
+  },
+  "math_and_general_input_sha256": {
+    "train.jsonl": "3e4de57c635bfd28f429062e5b9f105f07259fe3b7f28b05fd7e4d1e9c0602c8",
+    "test.jsonl": "0be290516110e00d6b86ac9f62eb476b217ffdca1de74cf95d18266ce50b58f7",
+    "general.jsonl": "55a71c99fc72fa21759852ab48702ca45d625c27c0ef4c9242cf6f8b6efbf0eb"
+  },
+  "math_checkpoint_sha256": {
+    "lora": "cd3adf30bcb9b40774a09a05054ae4d9a0491a855d9f0aec6b5029734d85d2f0",
+    "sep_kv": "aa13ba980e074a9e10c9aa35ecf2c77d52561034cd7f282f6b95508f6d2897c2"
+  },
+  "full_code_checkpoint_sha256": {
+    "sep_kv": "d6af8736d0c58cc19dc2839480e136d284d68b1d07e6289936981a62f81b3372",
+    "lora": "c7007136e32d37b75c9e2bd44ab8d023183f43883bc4aa87d1c6c25fc1add38a"
+  },
+  "full_scores_sha256": "0aac57874976c3f9475e14725b928346a4e78f94110b8e8ffe9200ee75ea0dd4",
+  "router_threshold": 0.65,
+  "bootstrap_draws": 10000,
+  "commit": "6ef00c37c13e2988ab51edcbd4fa583d599c6d52",
+  "lab_scope_messages": [
+    28227,
+    28365,
+    28366
+  ],
+  "math_lora_scale": 0.75,
+  "code_lora_scale": 0.5,
+  "primary_reference": "merge_075_050",
+  "execution": "packed teacher-forced NLL with fixed-shape dense LoRA residuals and one hard selection",
+  "training_updates": 0,
+  "worker_sha256": "e27f19631fe4c6bebd96bfcf8a1105e98c597550d46f321b43b331299e878f73"
+}

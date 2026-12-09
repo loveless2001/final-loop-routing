@@ -1,0 +1,7 @@
+{
+  "experiment_commit": "d7f47056676be342f93cf18444d415ebe12abeee",
+  "model_repository": "ByteDance/Ouro-1.4B",
+  "model_revision": "574fa66cb8bf5abdc979642d01cf2b79b16bfab1",
+  "source_bundle_manifest_sha256": "3c2678c04bf80d5a4fb52326ac9df5819cc2038becaaf119c98decc4585e9233",
+  "original_greedy_receipt_manifest_sha256": "05c05043ec993df2d35e67b77d4a147da54c187244249492d8a0afbc55566ad9"
+}
