@@ -2,6 +2,8 @@
 
 Working manuscript on fixed-gate LoRA composition in Ouro-1.4B. Read the [compiled manuscript](paper.pdf) or edit [the LaTeX source](paper.tex) and [bibliography](references.bib). Appendix A records the eleven experiments, including negative and inconclusive results.
 
+The [project page](https://loveless2001.github.io/final-loop-routing/) explains the routing mechanism with an interactive diagram and summarizes the results.
+
 ## Build and verify
 
 Compile with Tectonic from the repository root.
