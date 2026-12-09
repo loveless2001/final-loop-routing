@@ -166,6 +166,9 @@ footer{border-top:1px solid var(--rule);font-size:14px;color:var(--mut)}
     <li>The pilot used one model and a constructed set of mixed documents. The merge weights were chosen on the same code slice used for evaluation.</li>
    </ul></div>
   </div>
+  <h3 id="related-work" style="margin-top:1.5rem">Related work</h3>
+  <p><cite>Final-Loop Mixtures</cite> runs two versions of the final pass with separate attention histories and blends their predictions. We reuse gates from our own two-branch experiments to choose a route for each token within one shared history. <cite>LoopD</cite> uses the first pass to draft several future tokens together and verifies them with the full model to preserve its greedy output. Our pilot measures how routing affects math answers, code tests, and prose prediction.</p>
+  <p class="cap"><a href="https://arxiv.org/abs/2612.04683v1">Final-Loop Mixtures</a> · <a href="https://arxiv.org/abs/2612.03418v1">LoopD</a></p>
  </div>
 </section>
 
@@ -179,7 +182,7 @@ footer{border-top:1px solid var(--rule);font-size:14px;color:var(--mut)}
   <details>
    <summary>Earlier experiments</summary>
    <ul class="steps">
-    <li>LoopAhead matched autoregressive decoding on eight prompts and ran about four times as fast on one A100.</li>
+    <li>In our decoding check, LoopAhead matched autoregressive output on eight prompts and ran about four times as fast on one A100. <a href="https://arxiv.org/abs/2610.21594v2">LoopAhead paper</a></li>
     <li>An oracle cut speculative pipeline steps by 5.5%. The copying policy saved zero steps in the tested function bodies.</li>
     <li>Keeping separate attention histories for the two branches improved held-out prediction loss. Sharing their history missed the calibration criterion.</li>
     <li>A readout check certified about half the targets when both branch states were available, with zero observed errors.</li>
