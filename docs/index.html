@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Final-Loop Routing</title>
-<meta name="description" content="What happens when each token can choose a math or code adapter on the final pass of Ouro-1.4B? An animated explanation and results from a single-model pilot.">
+<meta name="description" content="What happens when each token chooses a math LoRA, code LoRA, or plain route on the final pass of Ouro-1.4B? An animated explanation, research story, and pilot results.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
@@ -79,8 +79,8 @@ footer{border-top:1px solid var(--rule);font-size:14px;color:var(--mut)}
  <div class="wrap">
   <h1>Routing adapters one token at a time</h1>
   <div>
-   <p>On the final pass of Ouro-1.4B, each token can take the math, code, or plain route. In this pilot, routing solved more math problems than a fixed blend of the same adapters and improved likelihood on prose and mixed documents. The effect on code pass rates remains uncertain.</p>
-   <nav class="links" aria-label="Project links"><a href="#res">Results</a><a href="#tradeoffs">Tradeoffs</a><a href="https://github.com/loveless2001/final-loop-routing/blob/main/paper.pdf">Paper (PDF)</a></nav>
+   <p>Ouro-1.4B is a four-loop language model that runs the same Transformer stack four times. On the final pass, we let each token choose a math LoRA, a code LoRA, or the plain base model inside one shared attention history. In this pilot, routing solved more math problems than a static merge of the same adapters and preserved general prose likelihood, while leaving code pass rates uncertain.</p>
+   <nav class="links" aria-label="Project links"><a href="#related-work">Story</a><a href="#res">Results</a><a href="#tradeoffs">Tradeoffs</a><a href="https://github.com/loveless2001/final-loop-routing/blob/main/paper.pdf">Paper (PDF)</a></nav>
   </div>
  </div>
 </header>
@@ -100,8 +100,8 @@ footer{border-top:1px solid var(--rule);font-size:14px;color:var(--mut)}
   <div class="fig"><svg id="fig" role="img" aria-label="Animated diagram of the first three shared passes, adapter selection for the final pass, and the attention history."></svg></div>
   <p class="cap">The animation uses an illustrative example with hand-picked scores. Switch to Static merge to see both adapters applied to every token.</p>
   <div class="two" style="margin-top:22px">
-   <p>Ouro runs the same stack four times. After the first three passes, the router compares the math and code scores. The higher score picks its adapter for the final pass if it exceeds 0.65. Otherwise the token takes the plain route.</p>
-   <p>All tokens share one attention history. For instance, a token on the math route can attend to an earlier token on the code route. The arcs illustrate some of those connections.</p>
+   <p>Every token passes through the same 24-layer stack four times. After the third pass, two frozen gates score how strongly the token calls for math or code. If the higher score clears 0.65, the final pass adds that domain’s LoRA update to the query and value projections; otherwise the token stays on the plain base path.</p>
+   <p>Regardless of which route a token takes, its keys and values land in one shared attention history. A math token can attend directly to earlier code or prose tokens, as the arcs illustrate. Switching to Static merge applies both adapters at fixed weights (0.75 math, 0.50 code) to every token instead.</p>
   </div>
  </div>
 </section>
@@ -109,17 +109,18 @@ footer{border-top:1px solid var(--rule);font-size:14px;color:var(--mut)}
 <section class="band" style="padding-top:0" aria-labelledby="related-work">
  <div class="wrap">
   <h2 id="related-work">From branching to routing</h2>
-  <p><cite>Final-Loop Mixtures</cite> asked where to spend the work of an extra pass. The authors ran two branches of the final pass, each with its own attention history, and blended their predictions. At comparable training compute, branching lowered prediction loss in all six comparisons on text outside the training domain. <a href="https://arxiv.org/abs/2612.04683v1">Williams et al.</a></p>
-  <p><cite>LoopD</cite> gave the first pass a different job. It drafted several future tokens at once and let the full model check them. On Ouro-1.4B, it generated the same tokens as standard greedy decoding at up to 5.76× the speed. The two papers made us ask how much more we could get from the passes the model already makes. <a href="https://arxiv.org/abs/2612.03418v1">Yang and Liu</a></p>
-  <p>We tried giving a separate specialist the base model’s attention history. The average improvement we had seen with separate histories disappeared. Could the math and code adapters help on their own tasks by taking turns in one shared history while preserving prose quality? We reused the gates from our two-branch experiments to test token-by-token routing against a fixed merge of the same adapters.</p>
+  <p>Two recent papers showed that the internal passes of a looped model do not all have to do the same job. <cite>LoopD</cite> repurposed the first pass to draft several future tokens at once, matching standard greedy output on Ouro-1.4B at up to 5.76× the speed (<a href="https://arxiv.org/abs/2612.03418v1">Yang and Liu</a>). <cite>Final-Loop Mixtures</cite> went the other way and spent extra work on the last pass: it ran two final-loop branches—a base path and a learned input-offset specialist, each with its own attention history—and blended their predictions with a learned per-token gate, lowering out-of-domain loss in all six comparisons at matched compute (<a href="https://arxiv.org/abs/2612.04683v1">Williams et al.</a>).</p>
+  <p>Together, they pointed to two ways to get more from Ouro’s four passes: speed up decoding in early loops, or specialize the final loop. We checked the decoding side first with LoopAhead and adaptive draft rules, where headroom beyond the baseline decoder proved narrow (details in <a href="#earlier">Earlier experiments</a>). Turning to final-loop specialization, we replicated the two-branch mixture on Ouro-1.4B and confirmed that separate attention histories improved out-of-domain loss. Trying to cut the extra cache by letting the specialist read the base model’s history erased that gain.</p>
+  <p>That failure shifted the question. A single general-purpose branch needed its own history to beat the base model on broad text. What if we instead compose narrow domain specialists—math and code—by letting each token commit to one route and write its own keys and values into a single shared history? If the per-token gates already learned when a token belongs to math or code, they might let adapters take turns without maintaining multiple caches or degrading general prose.</p>
+  <p>To test this without joint retraining, we trained separate math and code two-branch models, kept their frozen gates, and used them to pick one route per token in Loop 4. Keeping the original input-offset specialists hurt code loss badly, so we kept the exact same routes and swapped the specialists for final-loop LoRA adapters (analyzed below). The main test was whether hard token routing beats statically merging the same two LoRA adapters on every token.</p>
  </div>
 </section>
 
 <section class="band zone" aria-labelledby="res">
  <div class="wrap">
   <h2 id="res">Results on math, code, and text</h2>
-  <p>Routing answered 80 of 96 GSM8K questions correctly, eight more than the static merge. It also assigned higher likelihood to prose and mixed documents. Routing passed two more MBPP tasks, with a confidence interval that includes gains and losses.</p>
-  <p class="cap">Each chart shows the routed score minus the static-merge score, with 95% paired confidence intervals.</p>
+  <p>On held-out GSM8K math problems, routing solved 80 of 96 questions under greedy decoding—eight more than the static merge (72 of 96), while unadapted Ouro solved 24. On MBPP code tasks, routing passed 172 of 248 versus 170 for the static merge, a gap whose confidence interval includes both gains and losses. On teacher-forced likelihood, routing clearly outperformed the static merge on general prose and mixed documents, while remaining statistically indistinguishable on math and code.</p>
+  <div class="legend" style="margin-bottom:8px"><span>Each chart shows routed minus static merge with 95% paired intervals.</span><span><i class="sw" style="background:var(--math)"></i>95% CI favors routing</span><span><i class="sw" style="background:var(--plain)"></i>95% CI crosses zero</span></div>
   <div class="two">
    <div>
     <h3>Prediction loss (NLL, lower is better)</h3>
@@ -134,7 +135,7 @@ footer{border-top:1px solid var(--rule);font-size:14px;color:var(--mut)}
   </div>
   <p class="cap">Prediction loss is measured in nats per token on reference text. Answer scores use greedy generation with the same 256-token cap for both models.</p>
   <h3 id="retention">Retaining general prose performance</h3>
-  <p>The static merge raised prose prediction loss above unadapted Ouro. Routing brought it slightly below that baseline (−0.00160 nats per token, with a 95% paired interval of −0.00273 to −0.00051). The comparison covers prose from FineWeb-Edu, WikiText-103, and LAMBADA.</p>
+  <p>Applying both adapters everywhere came at a cost to general language modeling: the static merge raised prose prediction loss by 0.01019 nats per token above unadapted Ouro. Token routing avoided that degradation, finishing slightly below the unadapted baseline (−0.00160 nats per token, 95% paired interval −0.00273 to −0.00051) across FineWeb-Edu, WikiText-103, and LAMBADA.</p>
  </div>
 </section>
 
@@ -144,7 +145,7 @@ footer{border-top:1px solid var(--rule);font-size:14px;color:var(--mut)}
   <div class="legend" style="margin-bottom:6px"><span><i class="sw" style="background:var(--both)"></i>both solve</span><span><i class="sw" style="background:var(--math)"></i>routed only</span><span><i class="sw" style="background:var(--code)"></i>merge only</span><span><i class="sw" style="box-shadow:inset 0 0 0 1px var(--mut)"></i>neither</span></div>
   <div class="two">
    <div><h3>GSM8K, 96 held-out questions</h3><div class="grid" id="gGsm" aria-hidden="true"></div><div class="tally" id="tGsm"></div>
-    <p style="margin-top:.8rem">Routing also kept all 79 answers the standalone math adapter got right and solved one more.</p></div>
+    <p style="margin-top:.8rem">Against the standalone math LoRA (79 of 96), routing kept every solved question and added one more. The static merge lost nine of those 79 answers and gained two, suggesting that applying the code adapter globally interfered with multi-step math generation even though teacher-forced math loss barely moved.</p></div>
    <div><h3>MBPP, 248 screened tasks</h3><div class="grid" id="gMb" aria-hidden="true"></div><div class="tally" id="tMb"></div></div>
   </div>
  </div>
@@ -153,9 +154,9 @@ footer{border-top:1px solid var(--rule);font-size:14px;color:var(--mut)}
 <section class="band zone" aria-labelledby="why">
  <div class="wrap two">
   <div>
-   <h2 id="why">Changing the adapter lowered code loss</h2>
-   <p>The first router sent most scored MBPP tokens to the code specialist and still had higher prediction loss than the base model. Keeping those routes and switching from input offsets to LoRA brought code loss close to the static merge.</p>
-   <p>A smaller input offset also helped. The switch to LoRA changed both the adapter design and its training objective.</p>
+   <h2 id="why">Why we swapped input offsets for LoRA</h2>
+   <p>Following <cite>Final-Loop Mixtures</cite>, our first router paired the frozen gates with input-offset specialists (a learned residual added before Loop 4). Even though those gates sent 93.1% of scored MBPP tokens to the code route, that router produced worse code loss than the unadapted model (1.054 vs 0.776 nats per token).</p>
+   <p>Halving the code offset removed much of the overshoot (0.635), pointing to sensitivity to offset magnitude. Holding the exact same per-token routes fixed and replacing input offsets with query/value LoRA adapters lowered MBPP loss to 0.580—close to the static merge—though this switch changed both the adapter architecture and its training objective.</p>
   </div>
   <div><h3>MBPP NLL, nats per token, lower is better</h3><div class="rows bars" id="bars"></div></div>
  </div>
@@ -166,13 +167,14 @@ footer{border-top:1px solid var(--rule);font-size:14px;color:var(--mut)}
   <h2 id="tr">Tradeoffs</h2>
   <div class="two">
    <div class="col"><h3>What improved</h3><ul>
-    <li>Routing reuses the existing gates and adapters without further training.</li>
-    <li>Prose and mixed documents had lower prediction loss than every tested merge setting.</li>
+    <li>Zero extra training: routing reuses frozen domain gates and LoRA adapters directly.</li>
+    <li>Prose and mixed documents had lower prediction loss than every tested merge setting, without degrading unadapted Ouro on prose.</li>
+    <li>Greedy math accuracy rose by 8 questions over the static merge while retaining all 79 solutions of the standalone math adapter (exploratory follow-up).</li>
    </ul></div>
    <div class="col"><h3>Limits of this pilot</h3><ul>
-    <li>Prediction loss rose slightly on math and code, so routing missed the predeclared four-metric criterion (M1). The answer-level comparison was exploratory.</li>
-    <li>The implementation computes both adapter updates and applies only the selected one. Decode speed, memory use, and incremental caching still need measurement.</li>
-    <li>The pilot used one model and a constructed set of mixed documents. The merge weights were chosen on the same code slice used for evaluation.</li>
+    <li>Tiny likelihood increases on math (+0.0016) and code (+0.0022) meant routing missed our predeclared four-axis criterion, which required no point loss increase on any benchmark. The answer-level comparison was run afterward as an exploratory check.</li>
+    <li>The tested packed implementation computes both adapter updates and applies only the selected one. Sparse execution, decode speed, memory use, and incremental caching still need separate measurement.</li>
+    <li>The pilot used one backbone, 96 math questions, 248 screened code tasks, and a constructed set of mixed documents. The merge weights (0.75, 0.50) were chosen on the same code likelihood slice used for evaluation.</li>
    </ul></div>
   </div>
  </div>
@@ -182,10 +184,10 @@ footer{border-top:1px solid var(--rule);font-size:14px;color:var(--mut)}
  <div class="wrap two">
   <div>
    <h2 id="rep">Reproducing the results</h2>
-   <p>A clean clone reproduced all 680 likelihood scores and the aggregate results exactly. The greedy replay passed a smoke check, including four exact comparator replays.</p>
+   <p>A clean clone reproduced all 680 likelihood scores and the aggregate results byte-for-byte. The greedy replay bundle passed a smoke check, including four exact comparator replays.</p>
    <div class="links"><a href="https://github.com/loveless2001/final-loop-routing/tree/main/reproduce">Replay guide</a><a href="https://github.com/loveless2001/final-loop-routing/tree/main/evidence">Evidence</a></div>
   </div>
-  <details>
+  <details id="earlier">
    <summary>Earlier experiments</summary>
    <ul class="steps">
     <li>In our decoding check, LoopAhead matched autoregressive output on eight prompts and ran about four times as fast on one A100. <a href="https://arxiv.org/abs/2610.21594v2">LoopAhead paper</a></li>
@@ -195,10 +197,10 @@ footer{border-top:1px solid var(--rule);font-size:14px;color:var(--mut)}
     <li>Branching only the last eight layers retained 39% of the full branch’s gain, below the 70% threshold.</li>
     <li>Three post-loop gates regressed on development data. The holdout stayed sealed.</li>
     <li>The standalone math LoRA answered 79 of 96 questions correctly and became a reference for the pilot.</li>
-    <li>Hard math interleaving matched the soft mixture’s score, with a confidence interval that missed the non-inferiority threshold.</li>
-    <li>Routing between two input-offset specialists missed M1 and reduced the code pass rate relative to the merge.</li>
+    <li>Hard math interleaving matched the soft mixture’s score (78 of 96), with a confidence interval that missed the −5 pp non-inferiority threshold.</li>
+    <li>Routing between two input-offset specialists missed the four-axis likelihood screen and reduced the code pass rate relative to the merge (153 vs 170 of 248).</li>
     <li>Halving the code offset improved prediction loss. A separate short-training run sharply reduced use of the code route. Both runs stopped at likelihood evaluation.</li>
-    <li>Routing the LoRA adapters improved math answers and prose likelihood over the merge and missed M1.</li>
+    <li>Routing the LoRA adapters improved math answers and prose likelihood over the merge, while missing the four-axis likelihood screen.</li>
    </ul>
   </details>
  </div>
@@ -229,11 +231,11 @@ function geo(){
  const gx=nar?W*.47:W*.33,L=nar?H*.11:H*.15;
  const x0=nar?W*.56:W*.42,x1=W-18;
  const perRow=nar?7:TOK.length,cw=Math.min(78,(W-32)/perRow);
- const hy=nar?H-110:H-62;
+ const hy=nar?H-118:H-62;
  return {W,H,nar,r,cx,cy,gx,L,x0,x1,cw,perRow,hy};
 }
 function laneY(k){return mode==='merge'?G.cy:G.cy+(k==='P'?-G.L:k==='M'?0:G.L)}
-function chipXY(i){const c=i%G.perRow,rw=Math.floor(i/G.perRow);return [16+c*G.cw+G.cw/2,G.hy+rw*46+16]}
+function chipXY(i){const c=i%G.perRow,rw=Math.floor(i/G.perRow);return [16+c*G.cw+G.cw/2,G.hy+rw*(G.nar?54:46)+16]}
 function lerp(a,b,t){return a+(b-a)*t}
 function ease(t){return t<.5?2*t*t:1-((-2*t+2)**2)/2}
 function qb(p0,p1,p2,t){return [(1-t)**2*p0[0]+2*(1-t)*t*p1[0]+t*t*p2[0],(1-t)**2*p0[1]+2*(1-t)*t*p1[1]+t*t*p2[1]]}
@@ -320,9 +322,14 @@ function chip(g,i,a){
 function arcs(g,i,u){
  const [x,y]=chipXY(i);
  for(let j=Math.max(0,i-5);j<i;j++){
-  const [px,py]=chipXY(j);if(py!==y)continue;
-  const h=14+(i-j)*7;
-  g.append(el('path',{d:`M${x} ${y-14} Q ${(x+px)/2} ${y-14-h*2} ${px} ${py-14}`,fill:'none',stroke:mode==='merge'?'var(--mut)':COL[TOK[j][1]],'stroke-width':2,opacity:(1-u)*.9}));
+  const [px,py]=chipXY(j),stroke=mode==='merge'?'var(--mut)':COL[TOK[j][1]],opacity=(1-u)*.9;
+  if(py===y){
+   const h=14+(i-j)*7;
+   g.append(el('path',{d:`M${x} ${y-14} Q ${(x+px)/2} ${y-14-h*2} ${px} ${py-14}`,fill:'none',stroke,'stroke-width':2,opacity}));
+  }else{
+   const midY=(py+14+y-14)/2+(i-j-3)*2.2;
+   g.append(el('path',{d:`M${x} ${y-14} C ${x} ${midY} ${px} ${midY} ${px} ${py+14}`,fill:'none',stroke,'stroke-width':2,opacity}));
+  }
  }
 }
 
@@ -388,6 +395,7 @@ grid('gGsm','tGsm',GS);grid('gMb','tMb',MB);
 const bars=[['Stock model',.77648,'var(--plain)'],['Input-offset router, full Code offset',1.05407,'var(--code)'],['Input-offset router, half Code offset',.63453,'var(--plain)'],['Static LoRA merge (0.75, 0.50)',.57819,'var(--plain)'],['Hard-routed LoRA',.58043,'var(--math)']];
 document.getElementById('bars').innerHTML=bars.map(([n,v,c])=>`<div class="row"><span>${n}</span><div class="bar-w"><div class="bar" style="width:${v/1.06*100}%;background:${c}"></div></div><span class="v">${v.toFixed(3)}</span></div>`).join('');
 
+document.querySelectorAll('a[href="#earlier"]').forEach(a=>a.addEventListener('click',()=>{const d=document.getElementById('earlier');if(d)d.open=true}));
 }
 </script>
 </body>
